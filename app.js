@@ -4,9 +4,9 @@
 // CONFIG: fill in from the form's "Get pre-filled link" (entry.NNN ids).
 // The two answer labels must match the form's multiple-choice options exactly.
 var CONFIG = {
-  formAction: '', // https://docs.google.com/forms/d/e/<id>/formResponse
-  entries: { sku: '', name: '', email: '', how: '', message: '' }, // 'entry.123456'
-  pickupLabel: 'Pick up at the store',
+  formAction: 'https://docs.google.com/forms/d/e/1FAIpQLSeHxy9ALGmRMLJJNDb9dcqn3okZ6bpnhCSa4VTrRNB4stDxiQ/formResponse',
+  entries: { sku: 'entry.1169996218', name: 'entry.1802732061', email: 'entry.1439925702', how: 'entry.69721572', message: 'entry.172063746' },
+  pickupLabel: 'Pick it up at the store',
   shipLabel: 'Ship it to me',
   pageSize: 48,
   phone: '(910) 263-8765'
