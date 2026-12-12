@@ -32,6 +32,13 @@ h1{margin:0;font-size:36px;text-transform:uppercase;color:#000;text-align:center
 .cats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:28px}
 .pill{height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--green);font:17px 'Crimson Pro',Georgia,serif;cursor:pointer;background:#fff;color:var(--green)}
 .pill[aria-pressed=true]{background:var(--green);color:#fff}
+.allcats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 16px;max-width:1000px;margin:16px auto 0;padding:16px;border:1px solid #ddd;border-radius:6px}
+.allcats button{all:unset;cursor:pointer;padding:8px 6px;font-size:17px;color:var(--green);border-radius:4px}
+.allcats button:hover{text-decoration:underline}.allcats button[aria-pressed=true]{font-weight:700}
+.allcats button:focus-visible{outline:2px solid var(--bright)}.allcats span{color:var(--muted);font-size:15px}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 28px;margin-top:20px}
+.tools label{display:flex;align-items:center;gap:8px;font-size:16px}
+.tools select{height:44px;border:1px solid var(--green);border-radius:22px;padding:0 14px;font:17px 'Crimson Pro',Georgia,serif;color:var(--green);background:#fff}
 .count{margin:28px 0 16px;font-size:16px;color:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:32px 24px}
 .card{display:flex;flex-direction:column}
@@ -105,6 +112,26 @@ fieldset{border:0;padding:0;margin:0}legend{font-size:16px;margin-bottom:6px;pad
   <h1>Used Books</h1>
   <p class="intro">Every copy here is one of a kind. Request a book and we'll email you within a day to set up payment and pickup or shipping.</p>
   <div class="cats" id="cats" role="group" aria-label="Browse by subject"></div>
+  <div class="allcats" id="allcats" role="group" aria-label="All categories" hidden></div>
+  <div class="tools">
+    <label>Sort by
+      <select id="sort">
+        <option value="title">Title (A to Z)</option>
+        <option value="author">Author (A to Z)</option>
+        <option value="priceUp">Price (low to high)</option>
+        <option value="priceDown">Price (high to low)</option>
+      </select></label>
+    <label>Price
+      <select id="max">
+        <option value="0">Any price</option>
+        <option value="5">$5 and under</option>
+        <option value="10">$10 and under</option>
+        <option value="15">$15 and under</option>
+        <option value="20">$20 and under</option>
+        <option value="30">$30 and under</option>
+        <option value="50">$50 and under</option>
+      </select></label>
+  </div>
   <p class="count" id="count" aria-live="polite">Loading books…</p>
   <div class="grid" id="grid"></div>
   <div class="more"><button class="btn ghost" id="more" hidden>Show more books</button></div>
