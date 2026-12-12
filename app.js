@@ -29,6 +29,12 @@ var CONFIG = {
     (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return n;
   }
+  // Category codes from Colophon's sheet, shown in plain words. Filtering still uses the code.
+  var CAT_LABELS = { MMPB: 'Mass Market Paperbacks', 'SCI FI': 'Sci-Fi', YA: 'Young Adult', LGBTQ: 'LGBTQ+', NYRB: 'NYRB Classics' };
+  function catLabel(c) {
+    if (CAT_LABELS[c]) return CAT_LABELS[c];
+    return String(c).toLowerCase().replace(/(^|[\s\/&-])([a-z])/g, function (m, p1, p2) { return p1 + p2.toUpperCase(); });
+  }
   function money(p) { return '$' + Number(p).toFixed(2); }
   function thumb(url, w) { return url.indexOf('lh3.googleusercontent.com') !== -1 ? url + '=w' + w : url; }
   function shipText() { return shipping > 0 ? money(shipping) + ' to ship' : 'shipping extra'; }
@@ -62,7 +68,7 @@ var CONFIG = {
     var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 8).sort();
     var box = $('cats'); box.innerHTML = '';
     ['All'].concat(top).forEach(function (c) {
-      box.appendChild(el('button', { class: 'pill', type: 'button', 'aria-pressed': String(c === cat), text: c,
+      box.appendChild(el('button', { class: 'pill', type: 'button', 'aria-pressed': String(c === cat), text: c === 'All' ? 'All' : catLabel(c),
         onclick: function () { cat = c; shown = CONFIG.pageSize; renderCats(); render(); } }));
     });
   }
