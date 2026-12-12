@@ -8,6 +8,9 @@ var CONFIG = {
   entries: { sku: 'entry.1169996218', name: 'entry.1802732061', email: 'entry.1439925702', how: 'entry.69721572', message: 'entry.172063746' },
   pickupLabel: 'Pick it up at the store',
   shipLabel: 'Ship it to me',
+  // Quiet second form for visits and searches that found nothing (Colophon's
+  // Insights tab reads it). Leave formAction blank to send nothing.
+  activity: { formAction: '', event: '', search: '' },
   pageSize: 48,
   phone: '(910) 263-8765'
 };
@@ -202,10 +205,36 @@ var CONFIG = {
     return form;
   }
 
+  // Visits (once per browser session) and searches that found nothing.
+  // No names, emails or anything else about the visitor is sent.
+  function logActivity(event, search) {
+    var a = CONFIG.activity;
+    if (!a || !a.formAction || !a.event) return;
+    var data = new URLSearchParams();
+    data.append(a.event, event);
+    if (search && a.search) data.append(a.search, search.slice(0, 80));
+    fetch(a.formAction, { method: 'POST', mode: 'no-cors', body: data }).catch(function () { /* never bother the visitor */ });
+  }
+  function once(key) {
+    try { if (sessionStorage.getItem(key)) return false; sessionStorage.setItem(key, '1'); } catch (e) { /* private mode: still count */ }
+    return true;
+  }
+  if (once('chVisit')) logActivity('visit');
+  var missTimer = null;
+  function maybeLogMiss() {
+    clearTimeout(missTimer);
+    var q = query;
+    if (q.length < 3 || !books.length) return;
+    missTimer = setTimeout(function () {
+      if (q !== query || books.filter(matches).length) return; // still typing, or found something
+      if (once('chMiss:' + q)) logActivity('search-none', q);
+    }, 1500);
+  }
+
   var timer = null;
   $('q').addEventListener('input', function (e) {
     clearTimeout(timer);
-    timer = setTimeout(function () { query = e.target.value.trim().toLowerCase(); shown = CONFIG.pageSize; render(); }, 120);
+    timer = setTimeout(function () { query = e.target.value.trim().toLowerCase(); shown = CONFIG.pageSize; render(); maybeLogMiss(); }, 120);
   });
   $('more').addEventListener('click', function () { shown += CONFIG.pageSize; render(); });
 
