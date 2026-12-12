@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Used Books | Chapter House Books</title>
+<meta name="description" content="Browse and request used books from Chapter House Books, an independent bookstore.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600;700&family=Roboto:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--green:#194929;--deep:#0a2012;--text:#404040;--muted:#555;--bright:#06891e}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Crimson Pro',Georgia,serif;color:var(--text);font-size:19px;background:#fff}
+a{color:var(--green)}a:hover{color:var(--bright)}
+:focus-visible{outline:2px solid var(--bright);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+header{display:flex;flex-direction:column;align-items:center;padding:20px 16px 0}
+.addr{font-size:15px;line-height:1.5}
+.logo{display:block;margin-top:14px}.logo img{width:170px;height:auto;display:block}
+.icons{display:flex;gap:8px;margin-top:8px}
+.icons a{display:flex;width:44px;height:44px;align-items:center;justify-content:center;color:var(--text)}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 40px;padding:4px 0 14px}
+nav a{text-decoration:none;padding:8px 0}
+nav a[aria-current]{text-decoration:underline;text-underline-offset:6px;font-weight:600}
+.band{background:var(--green);padding:12px 16px;display:flex;justify-content:center}
+.search{position:relative;width:100%;max-width:640px}
+.search input{width:100%;height:44px;border:0;border-radius:22px;padding:0 48px 0 20px;font:17px 'Crimson Pro',Georgia,serif;color:var(--text)}
+.search svg{position:absolute;right:18px;top:13px}
+main{max-width:1200px;margin:0 auto;padding:40px 24px 64px}
+h1{margin:0;font-size:36px;text-transform:uppercase;color:#000;text-align:center}
+.intro{margin:10px auto 0;max-width:640px;text-align:center;line-height:1.45}
+.cats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:28px}
+.pill{height:44px;padding:0 18px;border-radius:22px;border:1px solid var(--green);font:17px 'Crimson Pro',Georgia,serif;cursor:pointer;background:#fff;color:var(--green)}
+.pill[aria-pressed=true]{background:var(--green);color:#fff}
+.count{margin:28px 0 16px;font-size:16px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:32px 24px}
+.card{display:flex;flex-direction:column}
+.cover{aspect-ratio:2/3;background:#eee;border:0;padding:0;cursor:pointer;overflow:hidden;display:block;width:100%}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.drawn{width:100%;height:100%;color:#fff;padding:20px 16px;display:flex;flex-direction:column;justify-content:flex-end;text-align:left;font-family:'Crimson Pro',Georgia,serif;box-shadow:inset 6px 0 0 rgba(0,0,0,.18)}
+.drawn b{font-size:21px;line-height:1.15}.drawn span{font-size:15px;margin-top:8px;opacity:.9}
+.card h2{margin:14px 0 0;font-size:20px;line-height:1.2;color:var(--green)}
+.card h2 button{all:unset;cursor:pointer}.card h2 button:hover{text-decoration:underline}
+.meta{font-size:15px;color:var(--muted);margin-top:4px}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:6px}
+.price{font-size:20px;font-weight:700;color:#000}
+.how{font-size:15px;color:var(--muted);margin:2px 0 12px}
+.btn{height:44px;border:0;border-radius:4px;background:var(--green);color:#fff;font:700 14px Roboto,Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;padding:0 18px}
+.btn:hover{background:#123620}.btn[disabled]{opacity:.6;cursor:default}
+.ghost{background:#fff;color:var(--green);border:1px solid var(--green)}.ghost:hover{background:#f2f6f3}
+.card .btn{margin-top:auto}
+.empty{padding:40px 24px;background:#f5f5f5;text-align:center;line-height:1.5}
+.more{display:flex;justify-content:center;margin-top:40px}
+footer{background:var(--green);color:#fff;font-size:16px}
+.fcols{max-width:1000px;margin:0 auto;padding:48px 24px;display:flex;flex-wrap:wrap;gap:32px 80px}
+.fcols>div{flex:1 1 200px;line-height:1.6}
+footer h3{margin:0 0 14px;font-size:22px;text-transform:uppercase}
+footer a{color:#fff;text-decoration:none;display:block;padding:2px 0}footer a:hover{color:#fff;text-decoration:underline}
+.legal{background:var(--deep);padding:18px 16px;text-align:center;font-size:14px}
+.overlay{position:fixed;inset:0;z-index:10;overflow-y:auto;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-start;padding:48px 16px}
+.dialog{width:100%;max-width:560px;background:#fff;border-radius:6px;padding:26px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.dhead{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.dtitle{font-size:24px;font-weight:700;color:var(--green);line-height:1.2;margin:0}
+.x{width:44px;height:44px;flex:none;border:0;background:transparent;cursor:pointer;color:var(--text)}
+.photos{display:flex;gap:8px;overflow-x:auto;margin-top:14px}
+.photos img{height:180px;width:auto;border-radius:3px;flex:none}
+.facts{margin-top:12px;padding:12px 14px;background:#f5f5f5;font-size:16px;line-height:1.5}
+.syn{font-size:16px;line-height:1.5;margin:12px 0 0}
+form{display:flex;flex-direction:column;gap:14px;margin-top:18px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:16px}
+label.f input,label.f textarea{min-height:42px;border:1px solid #999;border-radius:4px;padding:8px 12px;font:17px 'Crimson Pro',Georgia,serif}
+fieldset{border:0;padding:0;margin:0}legend{font-size:16px;margin-bottom:6px;padding:0}
+.choices{display:flex;gap:10px;flex-wrap:wrap}
+.choices label{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--green);border-radius:22px;cursor:pointer;color:var(--green)}
+.choices input{accent-color:var(--green)}
+.small{font-size:14px;color:var(--muted);line-height:1.4;margin:0}
+.done{text-align:center;padding:12px 0 4px}.done strong{display:block;font-size:26px;color:var(--green)}
+.err{color:#b00020;font-size:15px;margin:0}
+</style>
+</head>
+<body>
+<header>
+  <div class="addr">Chapter House Books<br>225 Franklin St<br>Fayetteville, NC 28301-5525<br>(910) 263-8765</div>
+  <a class="logo" href="https://chapterhousenc.com/"><img src="https://chapterhousenc.com/sites/default/files/styles/logo_brand/public/2025-07/facebook-profile-pic.png?itok=VqHYJR9C" alt="Chapter House Books: new, used and more"></a>
+  <div class="icons">
+    <a href="https://chapterhousenc.com/user/login" aria-label="Log in"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></a>
+    <a href="https://chapterhousenc.com/wishlist" aria-label="Wishlists"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg></a>
+    <a href="https://chapterhousenc.com/cart" aria-label="Cart"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.5 11h11L21 7H6.5"/></svg></a>
+  </div>
+  <nav aria-label="Main">
+    <a href="https://chapterhousenc.com/books">Books</a>
+    <a href="./" aria-current="page">Used Books</a>
+    <a href="https://chapterhousenc.com/book-trades">Trading Books</a>
+    <a href="https://chapterhousenc.com/about-us">About</a>
+    <a href="https://chapterhousenc.com/upcoming-events">Upcoming Events</a>
+  </nav>
+</header>
+<div class="band">
+  <label class="search"><span class="sr">Search used books</span>
+    <input id="q" type="search" autocomplete="off" placeholder="Search our used books by title, author or subject">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#404040" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+  </label>
+</div>
+<main>
+  <h1>Used Books</h1>
+  <p class="intro">Every copy here is one of a kind. Request a book and we'll email you within a day to set up payment and pickup or shipping.</p>
+  <div class="cats" id="cats" role="group" aria-label="Browse by subject"></div>
+  <p class="count" id="count" aria-live="polite">Loading books…</p>
+  <div class="grid" id="grid"></div>
+  <div class="more"><button class="btn ghost" id="more" hidden>Show more books</button></div>
+</main>
+<footer>
+  <div class="fcols">
+    <div><h3>More Links</h3>
+      <a href="https://chapterhousenc.com/about-us">About Us</a><a href="https://chapterhousenc.com/contact-us">Contact Us</a>
+      <a href="https://chapterhousenc.com/shipping-policy">Shipping Policy</a><a href="https://chapterhousenc.com/return-policy">Return Policy</a></div>
+    <div><h3>Connect</h3>Chapter House Books<br>225 Franklin St<br>Fayetteville, NC 28301-5525<br>(910) 263-8765<br><br>Sun - Mon: Closed<br>Tue - Sat: 12:00pm - 6:00pm</div>
+  </div>
+  <div class="legal">© <span id="yr">2026</span> Chapter House Books</div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

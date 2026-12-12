@@ -1,0 +1,219 @@
+// Chapter House used books. Reads data/catalog.json (published by Colophon,
+// Catalog.js) and sends requests to the store's Google Form.
+//
+// CONFIG: fill in from the form's "Get pre-filled link" (entry.NNN ids).
+// The two answer labels must match the form's multiple-choice options exactly.
+var CONFIG = {
+  formAction: '', // https://docs.google.com/forms/d/e/<id>/formResponse
+  entries: { sku: '', name: '', email: '', how: '', message: '' }, // 'entry.123456'
+  pickupLabel: 'Pick up at the store',
+  shipLabel: 'Ship it to me',
+  pageSize: 48,
+  phone: '(910) 263-8765'
+};
+
+(function () {
+  var books = [], shipping = 0, cat = 'All', query = '', shown = CONFIG.pageSize, requested = {};
+  var $ = function (id) { return document.getElementById(id); };
+  var COVERS = ['#5b3a29', '#2f4858', '#6b2737', '#3d3b30', '#7a4a12', '#194929', '#2b4a6f', '#4a3b5c'];
+  $('yr').textContent = new Date().getFullYear();
+  try { requested = JSON.parse(sessionStorage.getItem('chRequested') || '{}'); } catch (e) { requested = {}; }
+
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') n.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), attrs[k]);
+      else n.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function money(p) { return '$' + Number(p).toFixed(2); }
+  function thumb(url, w) { return url.indexOf('lh3.googleusercontent.com') !== -1 ? url + '=w' + w : url; }
+  function shipText() { return shipping > 0 ? money(shipping) + ' to ship' : 'shipping extra'; }
+  function howText(b) { return b.pickup ? 'Available for in-store pickup' : 'Shipping only'; }
+  function howLong(b) { return b.pickup ? 'Available for in-store pickup, or ' + shipText() : 'Shipping only, ' + shipText(); }
+  function hash(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+
+  function cover(b, onClick) {
+    var btn = el('button', { class: 'cover', type: 'button', 'aria-label': 'Details for ' + b.title, onclick: onClick });
+    if (b.photos && b.photos.length) {
+      btn.appendChild(el('img', { src: thumb(b.photos[0], 400), alt: '', loading: 'lazy' }));
+    } else {
+      var d = el('div', { class: 'drawn', 'aria-hidden': 'true' }, [el('b', { text: b.title }), el('span', { text: b.author })]);
+      d.style.background = COVERS[hash(b.sku) % COVERS.length];
+      btn.appendChild(d);
+    }
+    return btn;
+  }
+
+  function matches(b) {
+    if (requested[b.sku]) return false;
+    if (cat !== 'All' && b.category !== cat) return false;
+    if (!query) return true;
+    var hay = (b.title + ' ' + b.author + ' ' + b.category + ' ' + (b.publisher || '') + ' ' + (b.isbn || '')).toLowerCase();
+    return query.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
+  }
+
+  function renderCats() {
+    var counts = {};
+    books.forEach(function (b) { if (b.category) counts[b.category] = (counts[b.category] || 0) + 1; });
+    var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 8).sort();
+    var box = $('cats'); box.innerHTML = '';
+    ['All'].concat(top).forEach(function (c) {
+      box.appendChild(el('button', { class: 'pill', type: 'button', 'aria-pressed': String(c === cat), text: c,
+        onclick: function () { cat = c; shown = CONFIG.pageSize; renderCats(); render(); } }));
+    });
+  }
+
+  function render() {
+    var list = books.filter(matches), grid = $('grid');
+    grid.innerHTML = '';
+    $('count').textContent = list.length === 1 ? 'Showing 1 book' : 'Showing ' + list.length + ' books';
+    if (!list.length) {
+      grid.appendChild(el('div', { class: 'empty', style: 'grid-column:1/-1' }, [
+        'No books match that search. Try a different word, or ',
+        el('a', { href: 'https://chapterhousenc.com/contact-us', text: 'ask us' }),
+        ': we have thousands of books on the shelves that aren’t listed yet.']));
+    }
+    list.slice(0, shown).forEach(function (b) {
+      var open = function () { openDialog(b); };
+      grid.appendChild(el('article', { class: 'card' }, [
+        cover(b, open),
+        el('h2', {}, [el('button', { type: 'button', text: b.title, onclick: open })]),
+        el('div', { style: 'font-size:16px;margin-top:2px', text: b.author }),
+        el('div', { class: 'meta', text: [b.format, b.condition].filter(Boolean).join(' · ') }),
+        el('div', { class: 'row' }, [el('span', { class: 'price', text: money(b.price) })]),
+        el('div', { class: 'how', text: howText(b) }),
+        el('button', { class: 'btn', type: 'button', text: 'Request this book', onclick: open })
+      ]));
+    });
+    $('more').hidden = list.length <= shown;
+  }
+
+  var lastFocus = null;
+  function closeDialog() {
+    var o = document.querySelector('.overlay');
+    if (o) o.remove();
+    document.removeEventListener('keydown', onKey);
+    if (lastFocus) lastFocus.focus();
+  }
+  function onKey(e) { if (e.key === 'Escape') closeDialog(); }
+
+  function openDialog(b) {
+    lastFocus = document.activeElement;
+    var title = el('h2', { class: 'dtitle', id: 'dlg-title', text: b.title });
+    var body = el('div');
+    var dialog = el('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dlg-title' }, [
+      el('div', { class: 'dhead' }, [
+        el('div', {}, [title, el('div', { style: 'font-size:17px;margin-top:2px', text: [b.author, b.format, b.publisher].filter(Boolean).join(' · ') })]),
+        el('button', { class: 'x', type: 'button', 'aria-label': 'Close', onclick: closeDialog, text: '✕' })
+      ]),
+      b.photos && b.photos.length ? el('div', { class: 'photos' }, b.photos.slice(0, 6).map(function (u, i) {
+        return el('a', { href: thumb(u, 1200), target: '_blank', rel: 'noopener' }, [el('img', { src: thumb(u, 360), alt: i ? 'Photo ' + (i + 1) : 'Cover photo' })]);
+      })) : null,
+      el('div', { class: 'facts' }, [
+        el('strong', { text: (b.condition || 'Used') + '. ' }), b.notes || '',
+        b.firstEdition ? el('div', { text: b.firstPrinting ? 'First edition, first printing' : 'First edition' }) : null,
+        el('div', {}, [el('strong', { text: money(b.price) }), ' · ' + howLong(b)])
+      ]),
+      b.synopsis ? el('p', { class: 'syn', text: b.synopsis }) : null,
+      body
+    ]);
+    var overlay = el('div', { class: 'overlay', onclick: function (e) { if (e.target === overlay) closeDialog(); } }, [dialog]);
+    document.body.appendChild(overlay);
+    document.addEventListener('keydown', onKey);
+    body.appendChild(requestForm(b, body));
+    dialog.querySelector('.x').focus();
+  }
+
+  function requestForm(b, body) {
+    if (!CONFIG.formAction) {
+      return el('p', { class: 'syn' }, ['Online requests open soon. To reserve this book now, call us at ' + CONFIG.phone + ' and mention ' + b.sku + '.']);
+    }
+    var name = el('input', { type: 'text', name: 'name', autocomplete: 'name', required: 'required' });
+    var email = el('input', { type: 'email', name: 'email', autocomplete: 'email', required: 'required' });
+    var msg = el('textarea', { name: 'message', rows: '2' });
+    var choices = [];
+    if (b.pickup) choices.push(CONFIG.pickupLabel);
+    choices.push(CONFIG.shipLabel);
+    var radios = choices.map(function (c, i) {
+      var r = el('input', { type: 'radio', name: 'how', value: c });
+      if (i === 0) r.checked = true;
+      return el('label', {}, [r, c]);
+    });
+    var total = el('p', { class: 'small', 'aria-live': 'polite' });
+    function updateTotal() {
+      var ship = form.querySelector('input[name=how]:checked').value === CONFIG.shipLabel;
+      total.textContent = ship && shipping > 0
+        ? 'Total: ' + money(b.price + shipping) + ' (' + money(b.price) + ' + ' + money(shipping) + ' shipping), plus any sales tax.'
+        : 'Total: ' + money(b.price) + ', plus any sales tax.';
+    }
+    var err = el('p', { class: 'err', role: 'alert' });
+    var send = el('button', { class: 'btn', type: 'submit', text: 'Send request' });
+    var form = el('form', { novalidate: 'novalidate' }, [
+      el('label', { class: 'f' }, ['Your name', name]),
+      el('label', { class: 'f' }, ['Email', email]),
+      el('fieldset', { onchange: function () { updateTotal(); } }, [el('legend', { text: choices.length > 1 ? 'How would you like to get it?' : 'This book is available by shipping only.' }), el('div', { class: 'choices' }, radios)]),
+      total,
+      el('label', { class: 'f' }, ['Anything we should know? (optional)', msg]),
+      err, send,
+      el('p', { class: 'small', text: 'No payment now. We’ll hold the book and email you a payment link' + (b.pickup ? ', or you can pay at pickup.' : '.') })
+    ]);
+    updateTotal();
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      err.textContent = '';
+      if (!name.value.trim()) { err.textContent = 'Please add your name.'; name.focus(); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value.trim())) { err.textContent = 'Please check your email address.'; email.focus(); return; }
+      var how = form.querySelector('input[name=how]:checked').value;
+      var data = new URLSearchParams();
+      data.append(CONFIG.entries.sku, b.sku);
+      data.append(CONFIG.entries.name, name.value.trim());
+      data.append(CONFIG.entries.email, email.value.trim());
+      data.append(CONFIG.entries.how, how);
+      if (msg.value.trim()) data.append(CONFIG.entries.message, msg.value.trim());
+      send.disabled = true; send.textContent = 'Sending…';
+      // Google Forms doesn't allow reading the reply from another site, so a
+      // network failure is the only error we can see.
+      fetch(CONFIG.formAction, { method: 'POST', mode: 'no-cors', body: data }).then(function () {
+        requested[b.sku] = 1;
+        try { sessionStorage.setItem('chRequested', JSON.stringify(requested)); } catch (e2) { /* private mode */ }
+        body.innerHTML = '';
+        body.appendChild(el('div', { class: 'done' }, [
+          el('strong', { text: 'Got it. It’s on hold for you.' }),
+          el('p', { text: 'We’ll email you within a day to arrange payment and ' + (how === CONFIG.shipLabel ? 'shipping.' : 'pickup.') }),
+          el('button', { class: 'btn ghost', type: 'button', text: 'Keep browsing', onclick: closeDialog })
+        ]));
+        body.querySelector('button').focus();
+        render();
+      }).catch(function () {
+        send.disabled = false; send.textContent = 'Send request';
+        err.textContent = 'That didn’t go through. Check your connection and try again, or call us at ' + CONFIG.phone + '.';
+      });
+    });
+    return form;
+  }
+
+  var timer = null;
+  $('q').addEventListener('input', function (e) {
+    clearTimeout(timer);
+    timer = setTimeout(function () { query = e.target.value.trim().toLowerCase(); shown = CONFIG.pageSize; render(); }, 120);
+  });
+  $('more').addEventListener('click', function () { shown += CONFIG.pageSize; render(); });
+
+  // Changes every 10 minutes so browsers pick up new books without hammering the CDN.
+  fetch('data/catalog.json?v=' + Math.floor(Date.now() / 6e5)).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function (data) {
+    shipping = Number(data.shipping) || 0;
+    books = (data.books || []).filter(function (b) { return b && b.sku && b.title && b.price > 0; });
+    renderCats(); render();
+  }).catch(function () {
+    $('count').textContent = '';
+    $('grid').appendChild(el('div', { class: 'empty', style: 'grid-column:1/-1' }, [
+      'Our used books are being updated. Please check back soon, or call us at ' + CONFIG.phone + '.']));
+  });
+})();
