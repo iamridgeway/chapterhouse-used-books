@@ -10,7 +10,7 @@ var CONFIG = {
   shipLabel: 'Ship it to me',
   // Quiet second form for visits and searches that found nothing (Colophon's
   // Insights tab reads it). Leave formAction blank to send nothing.
-  activity: { formAction: '', event: '', search: '' },
+  activity: { formAction: 'https://docs.google.com/forms/d/e/1FAIpQLSdVOQMn1IhwJyFR-GAA2pDDy9VNNKR4x1J5UfF44xDCVdsQSw/formResponse', event: 'entry.726321699', search: 'entry.1441484475' },
   pageSize: 48,
   phone: '(910) 263-8765'
 };
