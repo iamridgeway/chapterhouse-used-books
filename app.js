@@ -17,6 +17,7 @@ var CONFIG = {
 
 (function () {
   var books = [], shipping = 0, cat = 'All', query = '', shown = CONFIG.pageSize, requested = {};
+  var sortBy = 'title', maxPrice = 0, allCats = false;
   var $ = function (id) { return document.getElementById(id); };
   var COVERS = ['#5b3a29', '#2f4858', '#6b2737', '#3d3b30', '#7a4a12', '#194929', '#2b4a6f', '#4a3b5c'];
   $('yr').textContent = new Date().getFullYear();
@@ -33,7 +34,9 @@ var CONFIG = {
     return n;
   }
   // Category codes from Colophon's sheet, shown in plain words. Filtering still uses the code.
-  var CAT_LABELS = { MMPB: 'Mass Market Paperbacks', 'SCI FI': 'Sci-Fi', YA: 'Young Adult', LGBTQ: 'LGBTQ+', NYRB: 'NYRB Classics' };
+  var CAT_LABELS = { MMPB: 'Mass Markets', 'SCI FI': 'Sci-Fi', YA: 'Young Adult', LGBTQ: 'LGBTQ+', NYRB: 'NYRB Classics',
+    'KIDS NF': 'Kids Nonfiction', 'KIDS HC PIC': 'Kids Picture Books (Hardcover)', 'KIDS PB PIC': 'Kids Picture Books (Paperback)',
+    'KIDS BOARD BKS': 'Kids Board Books' };
   function catLabel(c) {
     if (CAT_LABELS[c]) return CAT_LABELS[c];
     return String(c).toLowerCase().replace(/(^|[\s\/&-])([a-z])/g, function (m, p1, p2) { return p1 + p2.toUpperCase(); });
@@ -60,24 +63,61 @@ var CONFIG = {
   function matches(b) {
     if (requested[b.sku]) return false;
     if (cat !== 'All' && b.category !== cat) return false;
+    if (maxPrice && b.price > maxPrice) return false;
     if (!query) return true;
-    var hay = (b.title + ' ' + b.author + ' ' + b.category + ' ' + (b.publisher || '') + ' ' + (b.isbn || '')).toLowerCase();
+    var hay = (b.title + ' ' + b.author + ' ' + b.category + ' ' + catLabel(b.category || '') + ' ' + (b.format || '') + ' ' +
+      (b.publisher || '') + ' ' + (b.isbn || '')).toLowerCase();
     return query.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
   }
 
+  // The eight biggest subjects as buttons, plus "All categories" to open the full list (Annie, 2026-12-12).
+  function catButton(c, label) {
+    return el('button', { class: 'pill', type: 'button', 'aria-pressed': String(c === cat), text: label,
+      onclick: function () { cat = c; shown = CONFIG.pageSize; renderCats(); render(); } });
+  }
   function renderCats() {
     var counts = {};
     books.forEach(function (b) { if (b.category) counts[b.category] = (counts[b.category] || 0) + 1; });
     var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 8).sort();
+    if (cat !== 'All' && top.indexOf(cat) === -1) top.push(cat);
     var box = $('cats'); box.innerHTML = '';
-    ['All'].concat(top).forEach(function (c) {
-      box.appendChild(el('button', { class: 'pill', type: 'button', 'aria-pressed': String(c === cat), text: c === 'All' ? 'All' : catLabel(c),
-        onclick: function () { cat = c; shown = CONFIG.pageSize; renderCats(); render(); } }));
+    box.appendChild(catButton('All', 'All'));
+    top.forEach(function (c) { box.appendChild(catButton(c, catLabel(c))); });
+    box.appendChild(el('button', { class: 'pill', type: 'button', 'aria-expanded': String(allCats), 'aria-controls': 'allcats',
+      text: allCats ? 'Hide categories' : 'All categories', onclick: function () { allCats = !allCats; renderCats(); } }));
+    var list = $('allcats'); list.innerHTML = ''; list.hidden = !allCats;
+    if (!allCats) return;
+    Object.keys(counts).sort(function (a, b) { return catLabel(a).localeCompare(catLabel(b)); }).forEach(function (c) {
+      list.appendChild(el('button', { type: 'button', 'aria-pressed': String(c === cat),
+        onclick: function () { cat = c; allCats = false; shown = CONFIG.pageSize; renderCats(); render(); $('count').scrollIntoView({ block: 'start' }); } },
+        [catLabel(c) + ' ', el('span', { text: '(' + counts[c] + ')' })]));
     });
   }
 
+  // Author sort uses the first author's last name: "Kathryn J. Edin and Luke Shaffer" sorts under Edin.
+  var SUFFIX = /^(jr|sr|ii|iii|iv|phd|md)\.?$/i;
+  function authorKey(a) {
+    a = String(a || '').trim();
+    if (!a) return '￿'; // no author: last
+    var first = a.split(/\s+(?:and|&)\s+|;/i)[0].trim();
+    var parts = first.split(',').map(function (p) { return p.trim(); });
+    // "Ackroyd, Peter" is last name first; "Amy Tan, David Sibley" is a list of authors.
+    if (parts.length > 1 && parts[1] && !SUFFIX.test(parts[1]) && parts[0].split(/\s+/).length === 1) return (parts[0] + ' ' + parts[1]).toLowerCase();
+    var words = parts[0].split(/\s+/).filter(Boolean);
+    while (words.length > 1 && SUFFIX.test(words[words.length - 1])) words.pop();
+    var last = words.pop();
+    return (last + ' ' + words.join(' ')).toLowerCase();
+  }
+  function titleKey(t) { return String(t || '').toLowerCase().replace(/^(the|a|an)\s+/, ''); }
+  var SORTS = {
+    title: function (a, b) { return titleKey(a.title).localeCompare(titleKey(b.title)); },
+    author: function (a, b) { return authorKey(a.author).localeCompare(authorKey(b.author)) || SORTS.title(a, b); },
+    priceUp: function (a, b) { return a.price - b.price || SORTS.title(a, b); },
+    priceDown: function (a, b) { return b.price - a.price || SORTS.title(a, b); }
+  };
+
   function render() {
-    var list = books.filter(matches), grid = $('grid');
+    var list = books.filter(matches).sort(SORTS[sortBy] || SORTS.title), grid = $('grid');
     grid.innerHTML = '';
     $('count').textContent = list.length === 1 ? 'Showing 1 book' : 'Showing ' + list.length + ' books';
     if (!list.length) {
@@ -237,6 +277,8 @@ var CONFIG = {
     timer = setTimeout(function () { query = e.target.value.trim().toLowerCase(); shown = CONFIG.pageSize; render(); maybeLogMiss(); }, 120);
   });
   $('more').addEventListener('click', function () { shown += CONFIG.pageSize; render(); });
+  $('sort').addEventListener('change', function (e) { sortBy = e.target.value; shown = CONFIG.pageSize; render(); });
+  $('max').addEventListener('change', function (e) { maxPrice = Number(e.target.value) || 0; shown = CONFIG.pageSize; render(); });
 
   // Changes every 10 minutes so browsers pick up new books without hammering the CDN.
   fetch('data/catalog.json?v=' + Math.floor(Date.now() / 6e5)).then(function (r) {
