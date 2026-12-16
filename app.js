@@ -141,6 +141,41 @@ var CONFIG = {
     $('more').hidden = list.length <= shown;
   }
 
+  // Featured carousel (Andy, 2026-12-16): books staff switch on with "Feature
+  // on website" in Colophon, newest first, at most 10. featured is when it was
+  // switched on (ms). Sold books leave the catalog, so they drop off by themselves.
+  function renderFeatured() {
+    var list = books.filter(function (b) { return b.featured && !requested[b.sku]; })
+      .sort(function (a, b) { return (b.featured || 0) - (a.featured || 0); }).slice(0, 10);
+    var track = $('ftrack');
+    track.innerHTML = '';
+    $('feat').hidden = !list.length;
+    list.forEach(function (b) {
+      var open = function () { openDialog(b); };
+      track.appendChild(el('article', { class: 'card', role: 'listitem' }, [
+        cover(b, open),
+        el('h2', {}, [el('button', { type: 'button', text: b.title, onclick: open })]),
+        el('div', { style: 'font-size:16px;margin-top:2px', text: b.author }),
+        el('div', { class: 'row' }, [el('span', { class: 'price', text: money(b.price) })])
+      ]));
+    });
+    updateArrows();
+  }
+  function updateArrows() {
+    var t = $('ftrack');
+    $('fprev').disabled = t.scrollLeft <= 4;
+    $('fnext').disabled = t.scrollLeft + t.clientWidth >= t.scrollWidth - 4;
+  }
+  function slide(dir) {
+    var t = $('ftrack'), card = t.querySelector('.card');
+    var step = card ? card.getBoundingClientRect().width + 24 : t.clientWidth;
+    t.scrollBy({ left: dir * Math.max(step, Math.floor(t.clientWidth / step) * step), behavior: 'smooth' });
+  }
+  $('fprev').addEventListener('click', function () { slide(-1); });
+  $('fnext').addEventListener('click', function () { slide(1); });
+  $('ftrack').addEventListener('scroll', function () { window.requestAnimationFrame(updateArrows); });
+  window.addEventListener('resize', updateArrows);
+
   var lastFocus = null;
   function closeDialog() {
     var o = document.querySelector('.overlay');
@@ -236,7 +271,7 @@ var CONFIG = {
           el('button', { class: 'btn ghost', type: 'button', text: 'Keep browsing', onclick: closeDialog })
         ]));
         body.querySelector('button').focus();
-        render();
+        render(); renderFeatured();
       }).catch(function () {
         send.disabled = false; send.textContent = 'Send request';
         err.textContent = 'That didn’t go through. Check your connection and try again, or call us at ' + CONFIG.phone + '.';
@@ -287,7 +322,7 @@ var CONFIG = {
   }).then(function (data) {
     shipping = Number(data.shipping) || 0;
     books = (data.books || []).filter(function (b) { return b && b.sku && b.title && b.price > 0; });
-    renderCats(); render();
+    renderCats(); renderFeatured(); render();
   }).catch(function () {
     $('count').textContent = '';
     $('grid').appendChild(el('div', { class: 'empty', style: 'grid-column:1/-1' }, [
