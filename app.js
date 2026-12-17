@@ -243,7 +243,8 @@ var CONFIG = {
       total,
       el('label', { class: 'f' }, ['Anything we should know? (optional)', msg]),
       err, send,
-      el('p', { class: 'small', text: 'No payment now. We’ll hold the book and email you a payment link' + (b.pickup ? ', or you can pay at pickup.' : '.') })
+      // Andy, 2026-12-17. A shipping-only book leaves out the pickup part.
+      el('p', { class: 'small', text: 'No payment now. ' + (b.pickup ? 'In-store pickup: pay at the store. ' : '') + 'Shipping: we’ll email you a payment link.' })
     ]);
     updateTotal();
     form.addEventListener('submit', function (e) {
@@ -267,7 +268,9 @@ var CONFIG = {
         body.innerHTML = '';
         body.appendChild(el('div', { class: 'done' }, [
           el('strong', { text: 'Got it. It’s on hold for you.' }),
-          el('p', { text: 'We’ll email you within a day to arrange payment and ' + (how === CONFIG.shipLabel ? 'shipping.' : 'pickup.') }),
+          el('p', { text: how === CONFIG.shipLabel
+            ? 'We’ll email you within a day with a payment link for the book and shipping.'
+            : 'We’ll email you within a day to arrange pickup. You pay at the store.' }),
           el('button', { class: 'btn ghost', type: 'button', text: 'Keep browsing', onclick: closeDialog })
         ]));
         body.querySelector('button').focus();
