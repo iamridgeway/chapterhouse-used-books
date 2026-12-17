@@ -16,7 +16,7 @@ var CONFIG = {
 };
 
 (function () {
-  var books = [], shipping = 0, cat = 'All', query = '', shown = CONFIG.pageSize, requested = {};
+  var books = [], order = null, shipping = 0, cat = 'All', query = '', shown = CONFIG.pageSize, requested = {};
   var sortBy = 'title', maxPrice = 0, allCats = false;
   var $ = function (id) { return document.getElementById(id); };
   var COVERS = ['#5b3a29', '#2f4858', '#6b2737', '#3d3b30', '#7a4a12', '#194929', '#2b4a6f', '#4a3b5c'];
@@ -70,7 +70,14 @@ var CONFIG = {
     return query.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
   }
 
-  // The eight biggest subjects as buttons, plus "All categories" to open the full list (Annie, 2026-12-12).
+  // The first eight subjects as buttons, plus "All categories" to open the full list (Annie, 2026-12-12).
+  // Since 2026-12-17 the order is the store's (Colophon Store Settings > Website categories), published
+  // as data.categories with hidden categories left out. Without it: the biggest subjects, as before.
+  // A book switched on in a hidden category has no tab: it shows under All and in search.
+  function tabOrder(counts) {
+    if (!order) return Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 8).sort();
+    return order.filter(function (c) { return counts[c]; }).slice(0, 8);
+  }
   function catButton(c, label) {
     return el('button', { class: 'pill', type: 'button', 'aria-pressed': String(c === cat), text: label,
       onclick: function () { cat = c; shown = CONFIG.pageSize; renderCats(); render(); } });
@@ -78,7 +85,7 @@ var CONFIG = {
   function renderCats() {
     var counts = {};
     books.forEach(function (b) { if (b.category) counts[b.category] = (counts[b.category] || 0) + 1; });
-    var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 8).sort();
+    var top = tabOrder(counts);
     if (cat !== 'All' && top.indexOf(cat) === -1) top.push(cat);
     var box = $('cats'); box.innerHTML = '';
     box.appendChild(catButton('All', 'All'));
@@ -87,7 +94,8 @@ var CONFIG = {
       text: allCats ? 'Hide categories' : 'All categories', onclick: function () { allCats = !allCats; renderCats(); } }));
     var list = $('allcats'); list.innerHTML = ''; list.hidden = !allCats;
     if (!allCats) return;
-    Object.keys(counts).sort(function (a, b) { return catLabel(a).localeCompare(catLabel(b)); }).forEach(function (c) {
+    Object.keys(counts).filter(function (c) { return !order || order.indexOf(c) !== -1; })
+      .sort(function (a, b) { return catLabel(a).localeCompare(catLabel(b)); }).forEach(function (c) {
       list.appendChild(el('button', { type: 'button', 'aria-pressed': String(c === cat),
         onclick: function () { cat = c; allCats = false; shown = CONFIG.pageSize; renderCats(); render(); $('count').scrollIntoView({ block: 'start' }); } },
         [catLabel(c) + ' ', el('span', { text: '(' + counts[c] + ')' })]));
@@ -325,6 +333,7 @@ var CONFIG = {
   }).then(function (data) {
     shipping = Number(data.shipping) || 0;
     books = (data.books || []).filter(function (b) { return b && b.sku && b.title && b.price > 0; });
+    order = Array.isArray(data.categories) ? data.categories : null;
     renderCats(); renderFeatured(); render();
   }).catch(function () {
     $('count').textContent = '';
