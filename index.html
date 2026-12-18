@@ -83,6 +83,18 @@ fieldset{border:0;padding:0;margin:0}legend{font-size:16px;margin-bottom:6px;pad
 .small{font-size:14px;color:var(--muted);line-height:1.4;margin:0}
 .done{text-align:center;padding:12px 0 4px}.done strong{display:block;font-size:26px;color:var(--green)}
 .err{color:#b00020;font-size:15px;margin:0}
+.feat{margin-top:32px}
+.feat h2.fh{margin:0;font-size:26px;text-transform:uppercase;color:#000;text-align:center}
+.feat .fsub{margin:4px 0 0;text-align:center;font-size:16px;color:var(--muted)}
+.fwrap{position:relative;margin-top:18px}
+.ftrack{display:flex;gap:24px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:4px 2px 8px;scrollbar-width:none}
+.ftrack::-webkit-scrollbar{display:none}
+.ftrack .card{flex:0 0 calc((100% - 72px)/4);scroll-snap-align:start}
+@media (max-width:900px){.ftrack .card{flex-basis:calc((100% - 24px)/2)}}
+@media (max-width:520px){.ftrack .card{flex-basis:70%}}
+.fnav{position:absolute;top:calc(50% - 60px);width:44px;height:44px;border-radius:22px;border:1px solid var(--green);background:#fff;color:var(--green);cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.fnav[disabled]{opacity:0;pointer-events:none}
+.fprev{left:-14px}.fnext{right:-14px}
 </style>
 </head>
 <body>
@@ -111,6 +123,15 @@ fieldset{border:0;padding:0;margin:0}legend{font-size:16px;margin-bottom:6px;pad
 <main>
   <h1>Used Books</h1>
   <p class="intro">Every copy here is one of a kind. Request a book and we'll email you within a day to set up payment and pickup or shipping.</p>
+  <section class="feat" id="feat" aria-labelledby="feat-h" hidden>
+    <h2 class="fh" id="feat-h">Featured</h2>
+    <p class="fsub">Some of the best used books in the store right now.</p>
+    <div class="fwrap">
+      <button class="fnav fprev" id="fprev" type="button" aria-label="Previous featured books"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="ftrack" id="ftrack" role="list"></div>
+      <button class="fnav fnext" id="fnext" type="button" aria-label="More featured books"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </section>
   <div class="cats" id="cats" role="group" aria-label="Browse by subject"></div>
   <div class="allcats" id="allcats" role="group" aria-label="All categories" hidden></div>
   <div class="tools">
