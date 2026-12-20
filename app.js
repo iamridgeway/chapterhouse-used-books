@@ -252,7 +252,7 @@ var CONFIG = {
       el('label', { class: 'f' }, ['Anything we should know? (optional)', msg]),
       err, send,
       // Andy, 2026-12-17. A shipping-only book leaves out the pickup part.
-      el('p', { class: 'small', text: 'No payment now. ' + (b.pickup ? 'In-store pickup: pay at the store. ' : '') + 'Shipping: we’ll email you a payment link.' })
+      el('p', { class: 'small', text: 'Please note: on rare occasions, a book may sell in the store before the site updates, so a request does not guarantee availability. No payment now. ' + (b.pickup ? 'In-store pickup: pay at the store. ' : '') + 'Shipping: we’ll email you a payment link.' })
     ]);
     updateTotal();
     form.addEventListener('submit', function (e) {
