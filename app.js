@@ -40,7 +40,9 @@ var CONFIG = {
     request_done: "Got it. It’s on hold for you.",
     want_heading: "Looking for something we don’t have?",
     want_sub: "Tell us the author or title, and we’ll email you when a used copy goes up on this page.",
-    want_button: "Email me when it comes in"
+    want_button: "Email me when it comes in",
+    want_note: "We’ll email you if a match ever comes in! Unsubscribe anytime.",
+    want_news: "I’d like to receive occasional marketing emails & newsletters."
   };
   function applyText(t) {
     Object.keys(TEXT).forEach(function (k) { if (t && typeof t[k] === 'string' && t[k].trim()) TEXT[k] = t[k].trim(); });
@@ -336,12 +338,15 @@ var CONFIG = {
     if (prefill) what.value = prefill;
     var err = el('p', { class: 'err', role: 'alert' });
     var send = el('button', { class: 'btn', type: 'submit', text: TEXT.want_button });
+    // Annie, 2026-12-23: newsletter consent, unticked by default. Colophon only records it.
+    var news = el('input', { type: 'checkbox', name: 'news' });
     var form = el('form', { novalidate: 'novalidate' }, [
       el('label', { class: 'f' }, ['Author or title', what]),
       el('label', { class: 'f' }, ['Your name', name]),
       el('label', { class: 'f' }, ['Email', email]),
+      el('label', { class: 'tick' }, [news, el('span', { text: TEXT.want_news })]),
       err, send,
-      el('p', { class: 'small', text: 'We’ll only email you about books that match, and every email has a link to stop.' })
+      el('p', { class: 'small', text: TEXT.want_note })
     ]);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -351,7 +356,7 @@ var CONFIG = {
       if (!name.value.trim()) { err.textContent = 'Please add your name.'; name.focus(); return; }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value.trim())) { err.textContent = 'Please check your email address.'; email.focus(); return; }
       send.disabled = true; send.textContent = 'Sending…';
-      postForm('WANT', name.value.trim(), email.value.trim(), w).then(function () {
+      postForm(news.checked ? 'WANTNEWS' : 'WANT', name.value.trim(), email.value.trim(), w).then(function () {
         box.innerHTML = '';
         box.appendChild(el('div', { class: 'done', role: 'status' }, [
           el('strong', { text: 'You’re on the list.' }),
