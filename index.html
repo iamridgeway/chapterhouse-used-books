@@ -96,6 +96,12 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}a.btn:hover{co
 .rhead h1{text-align:left}
 .back{font-size:17px}
 .botsearch{margin-top:56px;border-radius:6px}
+.want{margin-top:56px;padding:28px 24px;background:#f5f5f5;border-radius:6px}
+.want h2{margin:0;font-size:24px;color:var(--green);text-align:center}
+.want .wsub{margin:6px auto 0;max-width:560px;text-align:center;font-size:17px;line-height:1.45}
+.want form{max-width:560px;margin:18px auto 0}
+.want .done{max-width:560px;margin:14px auto 0}
+.notice{max-width:560px;margin:24px auto 0;padding:14px 18px;background:#eef5ef;border-left:4px solid var(--green);font-size:17px;line-height:1.45}
 </style>
 </head>
 <body>
@@ -165,6 +171,11 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}a.btn:hover{co
     <div class="grid" id="grid"></div>
     <div class="more"><button class="btn ghost" id="more" hidden>Show more books</button></div>
   </div>
+  <section class="want" id="want" aria-labelledby="want-h" hidden>
+    <h2 id="want-h" tabindex="-1">Looking for something we don’t have?</h2>
+    <p class="wsub">Tell us the author or title, and we’ll email you when a used copy goes up on this page.</p>
+    <div id="wantbox"></div>
+  </section>
   <div class="band botsearch">
     <label class="search"><span class="sr">Search used books</span>
       <input id="q2" type="search" autocomplete="off" placeholder="Search our used books by title, author or subject">
