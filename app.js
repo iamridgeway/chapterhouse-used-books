@@ -46,13 +46,18 @@ var CONFIG = {
   // days (weekends skipped), then the book goes back on the shelf. Colophon
   // publishes catalog.hold_days as holdDays.
   var HOLD_DAYS = 3;
+  var CLOSED = ['12-24', '12-25']; // Colophon's store.closed_days, published as closedDays
   function holdSpan() {
     var n = HOLD_DAYS;
     return (['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n)) + ' business day' + (n === 1 ? '' : 's');
   }
   function pickupBy() {
     var d = new Date(); d.setHours(0, 0, 0, 0);
-    for (var n = HOLD_DAYS; n > 0;) { d.setDate(d.getDate() + 1); var w = d.getDay(); if (w !== 0 && w !== 6) n--; }
+    for (var n = HOLD_DAYS; n > 0;) {
+      d.setDate(d.getDate() + 1);
+      var w = d.getDay(), md = ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      if (w !== 0 && w !== 6 && CLOSED.indexOf(md) === -1 && CLOSED.indexOf(d.getFullYear() + '-' + md) === -1) n--;
+    }
     return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   }
 
@@ -511,6 +516,7 @@ var CONFIG = {
     books = (data.books || []).filter(function (b) { return b && b.sku && b.title && b.price > 0 && hasPhoto(b); });
     applyText(data.text);
     if (Number(data.holdDays) >= 1) HOLD_DAYS = Math.floor(Number(data.holdDays));
+    if (Array.isArray(data.closedDays)) CLOSED = data.closedDays.map(String);
     order = Array.isArray(data.categories) ? data.categories : null;
     loaded = true;
     if (wantReady()) { $('want').hidden = false; wantForm(''); }
