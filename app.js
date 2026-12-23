@@ -303,28 +303,85 @@ var CONFIG = {
     return fetch(CONFIG.formAction, { method: 'POST', mode: 'no-cors', body: data });
   }
   // Books already here that match what they type (Andy, 2026-12-23: "show it
-  // on the form"). The same whole-word rule Colophon uses for the emails
-  // (wantMatches_ in UsedCustomerRequests.js): every word, less the little
-  // ones, is in the title or author.
+  // on the form"). The same rules Colophon uses for the emails
+  // (wantMatchLevel_ in UsedCustomerRequests.js): capitals, accents and
+  // punctuation ignored, initials run together (J.R.R. = JRR), little words
+  // skipped, small typos allowed, "Title by Author" split in two. Keep the
+  // two copies the same.
   var WANT_SKIP = { the: 1, a: 1, an: 1, and: 1, of: 1, by: 1 };
   function wantWords(s) {
     var t = String(s || '').toLowerCase();
     if (t.normalize) t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    return t.replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+    t = t.replace(/['\u2019]/g, '');
+    var out = [];
+    t.replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).forEach(function (w) {
+      var last = out.length - 1, single = w.length === 1 && /[a-z]/.test(w);
+      if (single && last >= 0 && out[last].single) { out[last].w += w; return; }
+      out.push({ w: w, single: single });
+    });
+    return out.map(function (x) { return x.w; });
+  }
+  function keyWords(s) { return wantWords(s).filter(function (w) { return !WANT_SKIP[w]; }); }
+  function distance(a, b, max) {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    var d = [], i, j;
+    for (i = 0; i <= a.length; i++) d[i] = [i];
+    for (j = 0; j <= b.length; j++) d[0][j] = j;
+    for (i = 1; i <= a.length; i++) {
+      for (j = 1; j <= b.length; j++) {
+        d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+    return d[a.length][b.length];
+  }
+  function wordLevel(w, have) {
+    if (have.indexOf(w) !== -1) return 2;
+    if (w.length < 4 || /^\d+$/.test(w)) return 0;
+    var level = 0;
+    have.forEach(function (h) {
+      if (level === 2 || h.length < 4 || /^\d+$/.test(h)) return;
+      var n = distance(w, h, 2), m = Math.min(w.length, h.length);
+      if (n === 1 && m >= 6) level = 2;
+      else if (n === 1 || (n === 2 && m >= 8)) level = Math.max(level, 1);
+    });
+    return level;
+  }
+  function wordsLevel(need, have) {
+    if (!need.length || need.join('').length < 3) return 0;
+    var level = 2;
+    for (var k = 0; k < need.length; k++) { var l = wordLevel(need[k], have); if (!l) return 0; level = Math.min(level, l); }
+    return level;
+  }
+  function splitBy(text) {
+    var m = /^(.*\S)\s+by\s+(\S.*)$/i.exec(String(text || '').trim());
+    if (!m || keyWords(m[1]).join('').length < 2 || keyWords(m[2]).join('').length < 3) return null;
+    return { title: m[1], author: m[2] };
+  }
+  // 2 sure, 1 maybe, 0 no.
+  function matchLevel(text, b) {
+    var title = wantWords(b.title), author = wantWords(b.author), by = splitBy(text);
+    if (by) {
+      var bt = wordsLevel(keyWords(by.title), title), ba = wordsLevel(keyWords(by.author), author);
+      if (bt && ba) return Math.min(bt, ba);
+      return wordsLevel(keyWords(text), title.concat(author)) ? 1 : 0;
+    }
+    return wordsLevel(keyWords(text), title.concat(author));
   }
   function haveNow(text) {
-    var need = wantWords(text).filter(function (w) { return !WANT_SKIP[w]; });
     var digits = String(text || '').replace(/[^0-9Xx]/g, '');
     if (/^[\d\sXx-]+$/.test(String(text || '').trim()) && (digits.length === 10 || digits.length === 13)) {
       return books.filter(function (b) { return !requested[b.sku] && b.isbn && b.isbn.toUpperCase() === digits.toUpperCase(); });
     }
-    if (need.join('').length < 3) return [];
-    return books.filter(function (b) {
-      if (requested[b.sku]) return false;
-      var have = {};
-      wantWords(b.title).concat(wantWords(b.author)).forEach(function (w) { have[w] = 1; });
-      return need.every(function (w) { return have[w]; });
-    }).sort(SORTS.title);
+    var scored = [];
+    books.forEach(function (b) {
+      if (requested[b.sku]) return;
+      var l = matchLevel(text, b);
+      if (l) scored.push({ b: b, l: l });
+    });
+    // Sure matches first, then close ones (a typo away).
+    return scored.sort(function (x, y) { return y.l - x.l || SORTS.title(x.b, y.b); }).map(function (x) { return x.b; });
   }
   function haveBox(text, after) {
     var list = haveNow(text);
