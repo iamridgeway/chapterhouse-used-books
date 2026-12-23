@@ -17,7 +17,10 @@ var CONFIG = {
 
 (function () {
   var books = [], order = null, shipping = 0, cat = 'All', query = '', shown = CONFIG.pageSize, requested = {};
-  var sortBy = 'title', maxPrice = 0, allCats = false;
+  // Andy, 2026-12-22: author order by default; showAll is the full inventory
+  // view; photosOnly hides books that only have a drawn cover.
+  var sortBy = 'author', maxPrice = 0, showAll = false, photosOnly = false, loaded = false;
+  var FEATURED_COUNT = 12;
   var $ = function (id) { return document.getElementById(id); };
   var COVERS = ['#5b3a29', '#2f4858', '#6b2737', '#3d3b30', '#7a4a12', '#194929', '#2b4a6f', '#4a3b5c'];
   $('yr').textContent = new Date().getFullYear();
@@ -41,6 +44,10 @@ var CONFIG = {
     if (CAT_LABELS[c]) return CAT_LABELS[c];
     return String(c).toLowerCase().replace(/(^|[\s\/&-])([a-z])/g, function (m, p1, p2) { return p1 + p2.toUpperCase(); });
   }
+  // A book's category as the site shows it. The menu and filtering use this, so
+  // two spellings of one category ("HORROR", "Horror") share one entry.
+  function catOf(b) { return b.category ? catLabel(b.category) : ''; }
+  function hasPhoto(b) { return !!(b.photos && b.photos.length); }
   function money(p) { return '$' + Number(p).toFixed(2); }
   function thumb(url, w) { return url.indexOf('lh3.googleusercontent.com') !== -1 ? url + '=w' + w : url; }
   function shipText() { return shipping > 0 ? money(shipping) + ' to ship' : 'shipping extra'; }
@@ -62,44 +69,33 @@ var CONFIG = {
 
   function matches(b) {
     if (requested[b.sku]) return false;
-    if (cat !== 'All' && b.category !== cat) return false;
+    if (cat !== 'All' && catOf(b) !== cat) return false;
     if (maxPrice && b.price > maxPrice) return false;
+    if (photosOnly && !hasPhoto(b)) return false;
     if (!query) return true;
-    var hay = (b.title + ' ' + b.author + ' ' + b.category + ' ' + catLabel(b.category || '') + ' ' + (b.format || '') + ' ' +
+    var hay = (b.title + ' ' + b.author + ' ' + b.category + ' ' + catOf(b) + ' ' + (b.format || '') + ' ' +
       (b.publisher || '') + ' ' + (b.isbn || '')).toLowerCase();
     return query.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
   }
 
-  // The first eight subjects as buttons, plus "All categories" to open the full list (Annie, 2026-12-12).
-  // Since 2026-12-17 the order is the store's (Colophon Store Settings > Website categories), published
-  // as data.categories with hidden categories left out. Without it: the biggest subjects, as before.
-  // A book switched on in a hidden category has no tab: it shows under All and in search.
-  function tabOrder(counts) {
-    if (!order) return Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 8).sort();
-    return order.filter(function (c) { return counts[c]; }).slice(0, 8);
-  }
-  function catButton(c, label) {
-    return el('button', { class: 'pill', type: 'button', 'aria-pressed': String(c === cat), text: label,
-      onclick: function () { cat = c; shown = CONFIG.pageSize; renderCats(); render(); } });
-  }
-  function renderCats() {
-    var counts = {};
-    books.forEach(function (b) { if (b.category) counts[b.category] = (counts[b.category] || 0) + 1; });
-    var top = tabOrder(counts);
-    if (cat !== 'All' && top.indexOf(cat) === -1) top.push(cat);
-    var box = $('cats'); box.innerHTML = '';
-    box.appendChild(catButton('All', 'All'));
-    top.forEach(function (c) { box.appendChild(catButton(c, catLabel(c))); });
-    box.appendChild(el('button', { class: 'pill', type: 'button', 'aria-expanded': String(allCats), 'aria-controls': 'allcats',
-      text: allCats ? 'Hide categories' : 'All categories', onclick: function () { allCats = !allCats; renderCats(); } }));
-    var list = $('allcats'); list.innerHTML = ''; list.hidden = !allCats;
-    if (!allCats) return;
-    Object.keys(counts).filter(function (c) { return !order || order.indexOf(c) !== -1; })
-      .sort(function (a, b) { return catLabel(a).localeCompare(catLabel(b)); }).forEach(function (c) {
-      list.appendChild(el('button', { type: 'button', 'aria-pressed': String(c === cat),
-        onclick: function () { cat = c; allCats = false; shown = CONFIG.pageSize; renderCats(); render(); $('count').scrollIntoView({ block: 'start' }); } },
-        [catLabel(c) + ' ', el('span', { text: '(' + counts[c] + ')' })]));
+  // Browse menu (Andy, 2026-12-22, modelled on Left Bank Books): every category
+  // in alphabetical order, with its count. Hidden categories (left out of
+  // data.categories since 2026-12-17) get no entry; their switched-on books
+  // still show under All and in search.
+  function renderBrowse() {
+    var counts = {}, total = 0;
+    books.forEach(function (b) {
+      if (requested[b.sku]) return;
+      total++;
+      if (!b.category || (order && order.indexOf(b.category) === -1)) return;
+      counts[catOf(b)] = (counts[catOf(b)] || 0) + 1;
     });
+    var box = $('catlist'); box.innerHTML = '';
+    Object.keys(counts).sort(function (a, b) { return a.localeCompare(b); }).forEach(function (c) {
+      var h = '#c=' + encodeURIComponent(c);
+      box.appendChild(el('li', {}, [el('a', { href: h, 'data-go': h }, [c + ' ', el('span', { text: '(' + counts[c] + ')' })])]));
+    });
+    $('allbtn').textContent = 'See all ' + total + ' used books';
   }
 
   // Author sort uses the first author's last name: "Kathryn J. Edin and Luke Shaffer" sorts under Edin.
@@ -124,7 +120,37 @@ var CONFIG = {
     priceDown: function (a, b) { return b.price - a.price || SORTS.title(a, b); }
   };
 
+  function card(b, short) {
+    var open = function () { openDialog(b); };
+    return el('article', short ? { class: 'card', role: 'listitem' } : { class: 'card' }, short ? [
+      cover(b, open),
+      el('h2', {}, [el('button', { type: 'button', text: b.title, onclick: open })]),
+      el('div', { style: 'font-size:16px;margin-top:2px', text: b.author }),
+      el('div', { class: 'row' }, [el('span', { class: 'price', text: money(b.price) })])
+    ] : [
+      cover(b, open),
+      el('h2', {}, [el('button', { type: 'button', text: b.title, onclick: open })]),
+      el('div', { style: 'font-size:16px;margin-top:2px', text: b.author }),
+      el('div', { class: 'meta', text: [b.format, b.condition].filter(Boolean).join(' · ') }),
+      el('div', { class: 'row' }, [el('span', { class: 'price', text: money(b.price) })]),
+      el('div', { class: 'how', text: howText(b) }),
+      el('button', { class: 'btn', type: 'button', text: 'Request this book', onclick: open })
+    ]);
+  }
+
+  // Home (no search, no category, not the full list): Featured and the Browse
+  // menu. Anything else: the results, with Featured out of the way so a search
+  // shows its books straight away (Andy, 2026-12-22).
+  function isHome() { return !query && cat === 'All' && !showAll; }
   function render() {
+    var home = isHome();
+    $('home').hidden = !home;
+    $('results').hidden = home;
+    if (!loaded) return;
+    if (home) { renderFeatured(); renderBrowse(); return; }
+    $('rtitle').textContent = query
+      ? 'Results for “' + $('q').value.trim() + '”' + (cat !== 'All' ? ' in ' + cat : '')
+      : (cat !== 'All' ? cat : 'All used books');
     var list = books.filter(matches).sort(SORTS[sortBy] || SORTS.title), grid = $('grid');
     grid.innerHTML = '';
     $('count').textContent = list.length === 1 ? 'Showing 1 book' : 'Showing ' + list.length + ' books';
@@ -134,55 +160,25 @@ var CONFIG = {
         el('a', { href: 'https://chapterhousenc.com/contact-us', text: 'ask us' }),
         ': we have thousands of books on the shelves that aren’t listed yet.']));
     }
-    list.slice(0, shown).forEach(function (b) {
-      var open = function () { openDialog(b); };
-      grid.appendChild(el('article', { class: 'card' }, [
-        cover(b, open),
-        el('h2', {}, [el('button', { type: 'button', text: b.title, onclick: open })]),
-        el('div', { style: 'font-size:16px;margin-top:2px', text: b.author }),
-        el('div', { class: 'meta', text: [b.format, b.condition].filter(Boolean).join(' · ') }),
-        el('div', { class: 'row' }, [el('span', { class: 'price', text: money(b.price) })]),
-        el('div', { class: 'how', text: howText(b) }),
-        el('button', { class: 'btn', type: 'button', text: 'Request this book', onclick: open })
-      ]));
-    });
+    list.slice(0, shown).forEach(function (b) { grid.appendChild(card(b)); });
     $('more').hidden = list.length <= shown;
   }
 
-  // Featured carousel (Andy, 2026-12-16): books staff switch on with "Feature
-  // on website" in Colophon, newest first, at most 10. featured is when it was
-  // switched on (ms). Sold books leave the catalog, so they drop off by themselves.
+  // Featured (Andy, 2026-12-16; up to 12 in a grid since 2026-12-22): only
+  // books staff switch on with "Feature on website" in Colophon, newest first,
+  // never filled in with others (Andy, 2026-12-22: Colophon's Today tab asks
+  // for more when fewer than 12 are on). Sold books leave the catalog, so they
+  // drop off by themselves.
+  function featuredBooks() {
+    return books.filter(function (b) { return b.featured && !requested[b.sku]; })
+      .sort(function (a, b) { return (b.featured || 0) - (a.featured || 0); }).slice(0, FEATURED_COUNT);
+  }
   function renderFeatured() {
-    var list = books.filter(function (b) { return b.featured && !requested[b.sku]; })
-      .sort(function (a, b) { return (b.featured || 0) - (a.featured || 0); }).slice(0, 10);
-    var track = $('ftrack');
-    track.innerHTML = '';
+    var list = featuredBooks(), box = $('fgrid');
+    box.innerHTML = '';
     $('feat').hidden = !list.length;
-    list.forEach(function (b) {
-      var open = function () { openDialog(b); };
-      track.appendChild(el('article', { class: 'card', role: 'listitem' }, [
-        cover(b, open),
-        el('h2', {}, [el('button', { type: 'button', text: b.title, onclick: open })]),
-        el('div', { style: 'font-size:16px;margin-top:2px', text: b.author }),
-        el('div', { class: 'row' }, [el('span', { class: 'price', text: money(b.price) })])
-      ]));
-    });
-    updateArrows();
+    list.forEach(function (b) { box.appendChild(card(b, true)); });
   }
-  function updateArrows() {
-    var t = $('ftrack');
-    $('fprev').disabled = t.scrollLeft <= 4;
-    $('fnext').disabled = t.scrollLeft + t.clientWidth >= t.scrollWidth - 4;
-  }
-  function slide(dir) {
-    var t = $('ftrack'), card = t.querySelector('.card');
-    var step = card ? card.getBoundingClientRect().width + 24 : t.clientWidth;
-    t.scrollBy({ left: dir * Math.max(step, Math.floor(t.clientWidth / step) * step), behavior: 'smooth' });
-  }
-  $('fprev').addEventListener('click', function () { slide(-1); });
-  $('fnext').addEventListener('click', function () { slide(1); });
-  $('ftrack').addEventListener('scroll', function () { window.requestAnimationFrame(updateArrows); });
-  window.addEventListener('resize', updateArrows);
 
   var lastFocus = null;
   function closeDialog() {
@@ -317,14 +313,56 @@ var CONFIG = {
     }, 1500);
   }
 
+  // Search at the top and the bottom (Andy, 2026-12-22). Both search all the
+  // books, or the open category. Typing in the bottom box carries on in the
+  // top one, where the results start.
   var timer = null;
-  $('q').addEventListener('input', function (e) {
+  function setQuery(v) {
     clearTimeout(timer);
-    timer = setTimeout(function () { query = e.target.value.trim().toLowerCase(); shown = CONFIG.pageSize; render(); maybeLogMiss(); }, 120);
+    timer = setTimeout(function () {
+      var was = isHome();
+      query = v.trim().toLowerCase(); shown = CONFIG.pageSize; render(); maybeLogMiss();
+      if (was !== isHome()) window.scrollTo(0, Math.min(window.scrollY, $('q').getBoundingClientRect().top + window.scrollY - 12));
+    }, 120);
+  }
+  $('q').addEventListener('input', function (e) { $('q2').value = e.target.value; setQuery(e.target.value); });
+  $('q2').addEventListener('input', function (e) {
+    var q = $('q'); q.value = e.target.value; e.target.value = '';
+    q.focus(); q.setSelectionRange(q.value.length, q.value.length);
+    q.scrollIntoView({ block: 'center' });
+    setQuery(q.value);
   });
   $('more').addEventListener('click', function () { shown += CONFIG.pageSize; render(); });
   $('sort').addEventListener('change', function (e) { sortBy = e.target.value; shown = CONFIG.pageSize; render(); });
   $('max').addEventListener('change', function (e) { maxPrice = Number(e.target.value) || 0; shown = CONFIG.pageSize; render(); });
+  $('photos').addEventListener('change', function (e) { photosOnly = e.target.checked; shown = CONFIG.pageSize; render(); });
+
+  // Views live in the address so Back works and a category can be linked:
+  // (none) home, #browse home at the menu, #all every book, #c=Name a category.
+  function applyHash() {
+    var h = location.hash, scrollTo = null;
+    cat = 'All'; showAll = false;
+    if (h === '#all') { showAll = true; scrollTo = 'rtitle'; }
+    else if (h.indexOf('#c=') === 0) { try { cat = decodeURIComponent(h.slice(3)) || 'All'; } catch (e) { cat = 'All'; } showAll = cat !== 'All'; scrollTo = 'rtitle'; }
+    else if (h === '#browse') scrollTo = 'browse-h';
+    if (scrollTo === 'browse-h' || cat !== 'All') { query = ''; $('q').value = ''; $('q2').value = ''; }
+    shown = CONFIG.pageSize;
+    render();
+    if (scrollTo) {
+      var t = $(scrollTo);
+      // Results: keep the top search box in view above the heading.
+      (scrollTo === 'rtitle' ? document.querySelector('.band') : t).scrollIntoView({ block: 'start' });
+      t.focus({ preventScroll: true });
+    }
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[data-go]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    if (location.hash !== a.getAttribute('data-go')) history.pushState(null, '', a.getAttribute('data-go'));
+    applyHash();
+  });
+  window.addEventListener('popstate', applyHash);
 
   // Changes every 10 minutes so browsers pick up new books without hammering the CDN.
   fetch('data/catalog.json?v=' + Math.floor(Date.now() / 6e5)).then(function (r) {
@@ -334,8 +372,10 @@ var CONFIG = {
     shipping = Number(data.shipping) || 0;
     books = (data.books || []).filter(function (b) { return b && b.sku && b.title && b.price > 0; });
     order = Array.isArray(data.categories) ? data.categories : null;
-    renderCats(); renderFeatured(); render();
+    loaded = true;
+    applyHash();
   }).catch(function () {
+    $('home').hidden = true; $('results').hidden = false;
     $('count').textContent = '';
     $('grid').appendChild(el('div', { class: 'empty', style: 'grid-column:1/-1' }, [
       'Our used books are being updated. Please check back soon, or call us at ' + CONFIG.phone + '.']));
