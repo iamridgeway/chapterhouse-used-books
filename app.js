@@ -11,6 +11,11 @@ var CONFIG = {
   // Quiet second form for visits and searches that found nothing (Colophon's
   // Insights tab reads it). Leave formAction blank to send nothing.
   activity: { formAction: 'https://docs.google.com/forms/d/e/1FAIpQLSdVOQMn1IhwJyFR-GAA2pDDy9VNNKR4x1J5UfF44xDCVdsQSw/formResponse', event: 'entry.726321699', search: 'entry.1441484475' },
+  // Want list (2026-12-23): "Email me when it comes in" goes to the same form
+  // with Book SKU WANT and the author or title in Message; a stop link from
+  // one of those emails sends STOP with its code. Colophon (Catalog.js,
+  // UsedCustomerRequests.js) emails the customer when a match goes up here.
+  wantOn: true,
   pageSize: 48,
   phone: '(910) 263-8765'
 };
@@ -156,7 +161,8 @@ var CONFIG = {
       grid.appendChild(el('div', { class: 'empty', style: 'grid-column:1/-1' }, [
         'No books match that search. Try a different word, or ',
         el('a', { href: 'https://chapterhousenc.com/contact-us', text: 'ask us' }),
-        ': we have thousands of books on the shelves that aren’t listed yet.']));
+        ': we have thousands of books on the shelves that aren’t listed yet.',
+        wantReady() ? el('div', { style: 'margin-top:14px' }, [el('button', { class: 'btn', type: 'button', text: 'Email me when one comes in', onclick: function () { showWant(query ? $('q').value.trim() : ''); } })]) : null]));
     }
     list.slice(0, shown).forEach(function (b) { grid.appendChild(card(b)); });
     $('more').hidden = list.length <= shown;
@@ -285,6 +291,100 @@ var CONFIG = {
     return form;
   }
 
+  // ---------- want list (2026-12-23) ----------
+  function wantReady() { return !!(CONFIG.wantOn && CONFIG.formAction); }
+  function postForm(code, name, email, message) {
+    var data = new URLSearchParams();
+    data.append(CONFIG.entries.sku, code);
+    data.append(CONFIG.entries.name, name);
+    data.append(CONFIG.entries.email, email);
+    data.append(CONFIG.entries.how, CONFIG.pickupLabel); // the form wants an answer here; Colophon ignores it for these
+    data.append(CONFIG.entries.message, message);
+    return fetch(CONFIG.formAction, { method: 'POST', mode: 'no-cors', body: data });
+  }
+  function wantForm(prefill) {
+    var box = $('wantbox');
+    box.innerHTML = '';
+    var name = el('input', { type: 'text', name: 'name', autocomplete: 'name', required: 'required' });
+    var email = el('input', { type: 'email', name: 'email', autocomplete: 'email', required: 'required' });
+    var what = el('input', { type: 'text', name: 'what', maxlength: '200', required: 'required', placeholder: 'Donna Tartt, or The Secret History' });
+    if (prefill) what.value = prefill;
+    var err = el('p', { class: 'err', role: 'alert' });
+    var send = el('button', { class: 'btn', type: 'submit', text: 'Email me when it comes in' });
+    var form = el('form', { novalidate: 'novalidate' }, [
+      el('label', { class: 'f' }, ['Author or title', what]),
+      el('label', { class: 'f' }, ['Your name', name]),
+      el('label', { class: 'f' }, ['Email', email]),
+      err, send,
+      el('p', { class: 'small', text: 'We’ll only email you about books that match, and every email has a link to stop.' })
+    ]);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      err.textContent = '';
+      var w = what.value.replace(/\s+/g, ' ').trim();
+      if (w.replace(/[^A-Za-z0-9]/g, '').length < 3) { err.textContent = 'Please add an author or title.'; what.focus(); return; }
+      if (!name.value.trim()) { err.textContent = 'Please add your name.'; name.focus(); return; }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.value.trim())) { err.textContent = 'Please check your email address.'; email.focus(); return; }
+      send.disabled = true; send.textContent = 'Sending…';
+      postForm('WANT', name.value.trim(), email.value.trim(), w).then(function () {
+        box.innerHTML = '';
+        box.appendChild(el('div', { class: 'done', role: 'status' }, [
+          el('strong', { text: 'You’re on the list.' }),
+          el('p', { text: 'When a used copy matching “' + w + '” goes up here, we’ll email you a link to it.' }),
+          el('button', { class: 'btn ghost', type: 'button', text: 'Add another', onclick: function () { wantForm(''); } })
+        ]));
+      }).catch(function () {
+        send.disabled = false; send.textContent = 'Email me when it comes in';
+        err.textContent = 'That didn’t go through. Check your connection and try again, or call us at ' + CONFIG.phone + '.';
+      });
+    });
+    box.appendChild(form);
+    return what;
+  }
+  function showWant(prefill) {
+    var what = wantForm(prefill);
+    $('want').scrollIntoView({ block: 'start' });
+    what.focus({ preventScroll: true });
+  }
+  // From an email: #b=U123 opens that book; #stop=CODE&e=EMAIL stops that want.
+  function hashParams(h) {
+    var out = {};
+    h.replace(/^#/, '').split('&').forEach(function (p) {
+      var i = p.indexOf('=');
+      if (i > 0) { try { out[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); } catch (e) { /* bad link */ } }
+    });
+    return out;
+  }
+  function notice(text) {
+    var n = el('div', { class: 'notice', role: 'status', text: text });
+    var main = document.querySelector('main');
+    main.insertBefore(n, main.firstChild);
+    n.scrollIntoView({ block: 'center' });
+  }
+  function handleEmailLink() {
+    var p = hashParams(location.hash);
+    if (p.stop) {
+      history.replaceState(null, '', location.pathname + location.search);
+      applyHash();
+      if (!wantReady() || !/^[a-f0-9]{8,32}$/i.test(p.stop) || !p.e) { notice('That link didn’t work. To stop these emails, reply to one and we’ll take you off the list.'); return true; }
+      postForm('STOP', 'Stop link', p.e, p.stop).then(function () {
+        notice('Done. You won’t get any more emails about that search. You can sign up again any time at the bottom of this page.');
+      }).catch(function () {
+        notice('That didn’t go through. Check your connection and open the link again, or reply to the email and we’ll take you off the list.');
+      });
+      return true;
+    }
+    if (p.b) {
+      history.replaceState(null, '', location.pathname + location.search);
+      var hit = books.filter(function (b) { return b.sku === p.b; })[0];
+      applyHash();
+      if (hit && !requested[hit.sku]) openDialog(hit);
+      else notice('Sorry, that book has just sold or is on hold for someone else. Search below for others like it.');
+      return true;
+    }
+    return false;
+  }
+
   // Visits (once per browser session) and searches that found nothing.
   // No names, emails or anything else about the visitor is sent.
   function logActivity(event, search) {
@@ -372,7 +472,8 @@ var CONFIG = {
     books = (data.books || []).filter(function (b) { return b && b.sku && b.title && b.price > 0 && hasPhoto(b); });
     order = Array.isArray(data.categories) ? data.categories : null;
     loaded = true;
-    applyHash();
+    if (wantReady()) { $('want').hidden = false; wantForm(''); }
+    if (!handleEmailLink()) applyHash();
   }).catch(function () {
     $('home').hidden = true; $('results').hidden = false;
     $('count').textContent = '';
