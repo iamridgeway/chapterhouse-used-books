@@ -25,6 +25,34 @@ var CONFIG = {
   // Andy, 2026-12-22: author order by default; showAll is the full inventory view.
   var sortBy = 'author', maxPrice = 0, showAll = false, loaded = false;
   var FEATURED_COUNT = 12;
+  // The site's wording (Andy, 2026-12-23): Annie edits it in Colophon's Store
+  // Settings > Website wording, published as the catalog's text. These are
+  // the words used for any piece the catalog doesn't carry.
+  var TEXT = {
+    title: "Used Books",
+    intro: "On our shelves right now. Search by title or author, or browse our categories. Request a book and we’ll email you within a day to arrange payment and pickup or shipping. New inventory is added every day!",
+    featured: "Featured Books",
+    featured_sub: "Won’t stay on the shelves long!",
+    browse: "Browse",
+    search: "Search our used books by title, author or subject",
+    no_results: "No books match that search. Try a different word, or ask us: we have thousands of books on the shelves that aren’t listed yet.",
+    request_note: "Please note: on rare occasions, a book may sell in the store before the site updates, so a request does not guarantee availability. No payment now.",
+    request_done: "Got it. It’s on hold for you.",
+    want_heading: "Looking for something we don’t have?",
+    want_sub: "Tell us the author or title, and we’ll email you when a used copy goes up on this page.",
+    want_button: "Email me when it comes in"
+  };
+  function applyText(t) {
+    Object.keys(TEXT).forEach(function (k) { if (t && typeof t[k] === 'string' && t[k].trim()) TEXT[k] = t[k].trim(); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-text]'), function (n) { var v = TEXT[n.getAttribute('data-text')]; if (v) n.textContent = v; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ph]'), function (n) { var v = TEXT[n.getAttribute('data-ph')]; if (v) n.setAttribute('placeholder', v); });
+  }
+  // "ask us" in the no-results wording links to the contact page.
+  function noResultsText() {
+    var t = TEXT.no_results, i = t.toLowerCase().indexOf('ask us');
+    if (i === -1) return [t];
+    return [t.slice(0, i), el('a', { href: 'https://chapterhousenc.com/contact-us', text: t.slice(i, i + 6) }), t.slice(i + 6)];
+  }
   var $ = function (id) { return document.getElementById(id); };
   var COVERS = ['#5b3a29', '#2f4858', '#6b2737', '#3d3b30', '#7a4a12', '#194929', '#2b4a6f', '#4a3b5c'];
   $('yr').textContent = new Date().getFullYear();
@@ -158,11 +186,8 @@ var CONFIG = {
     grid.innerHTML = '';
     $('count').textContent = list.length === 1 ? 'Showing 1 book' : 'Showing ' + list.length + ' books';
     if (!list.length) {
-      grid.appendChild(el('div', { class: 'empty', style: 'grid-column:1/-1' }, [
-        'No books match that search. Try a different word, or ',
-        el('a', { href: 'https://chapterhousenc.com/contact-us', text: 'ask us' }),
-        ': we have thousands of books on the shelves that aren’t listed yet.',
-        wantReady() ? el('div', { style: 'margin-top:14px' }, [el('button', { class: 'btn', type: 'button', text: 'Email me when one comes in', onclick: function () { showWant(query ? $('q').value.trim() : ''); } })]) : null]));
+      grid.appendChild(el('div', { class: 'empty', style: 'grid-column:1/-1' }, noResultsText().concat([
+        wantReady() ? el('div', { style: 'margin-top:14px' }, [el('button', { class: 'btn', type: 'button', text: TEXT.want_button, onclick: function () { showWant(query ? $('q').value.trim() : ''); } })]) : null])));
     }
     list.slice(0, shown).forEach(function (b) { grid.appendChild(card(b)); });
     $('more').hidden = list.length <= shown;
@@ -252,7 +277,7 @@ var CONFIG = {
       el('label', { class: 'f' }, ['Anything we should know? (optional)', msg]),
       err, send,
       // Andy, 2026-12-17. A shipping-only book leaves out the pickup part.
-      el('p', { class: 'small', text: 'Please note: on rare occasions, a book may sell in the store before the site updates, so a request does not guarantee availability. No payment now. ' + (b.pickup ? 'In-store pickup: pay at the store. ' : '') + 'Shipping: we’ll email you a payment link.' })
+      el('p', { class: 'small', text: TEXT.request_note + ' ' + (b.pickup ? 'In-store pickup: pay at the store. ' : '') + 'Shipping: we’ll email you a payment link.' })
     ]);
     updateTotal();
     form.addEventListener('submit', function (e) {
@@ -275,7 +300,7 @@ var CONFIG = {
         try { sessionStorage.setItem('chRequested', JSON.stringify(requested)); } catch (e2) { /* private mode */ }
         body.innerHTML = '';
         body.appendChild(el('div', { class: 'done' }, [
-          el('strong', { text: 'Got it. It’s on hold for you.' }),
+          el('strong', { text: TEXT.request_done }),
           el('p', { text: how === CONFIG.shipLabel
             ? 'We’ll email you within a day with a payment link for the book and shipping.'
             : 'We’ll email you within a day to arrange pickup. You pay at the store.' }),
@@ -310,7 +335,7 @@ var CONFIG = {
     var what = el('input', { type: 'text', name: 'what', maxlength: '200', required: 'required', placeholder: 'Donna Tartt, or The Secret History' });
     if (prefill) what.value = prefill;
     var err = el('p', { class: 'err', role: 'alert' });
-    var send = el('button', { class: 'btn', type: 'submit', text: 'Email me when it comes in' });
+    var send = el('button', { class: 'btn', type: 'submit', text: TEXT.want_button });
     var form = el('form', { novalidate: 'novalidate' }, [
       el('label', { class: 'f' }, ['Author or title', what]),
       el('label', { class: 'f' }, ['Your name', name]),
@@ -334,7 +359,7 @@ var CONFIG = {
           el('button', { class: 'btn ghost', type: 'button', text: 'Add another', onclick: function () { wantForm(''); } })
         ]));
       }).catch(function () {
-        send.disabled = false; send.textContent = 'Email me when it comes in';
+        send.disabled = false; send.textContent = TEXT.want_button;
         err.textContent = 'That didn’t go through. Check your connection and try again, or call us at ' + CONFIG.phone + '.';
       });
     });
@@ -470,6 +495,7 @@ var CONFIG = {
     // Books with no photo never show (Andy, 2026-12-23). Colophon leaves them
     // out of the catalog; this also covers a catalog published before that.
     books = (data.books || []).filter(function (b) { return b && b.sku && b.title && b.price > 0 && hasPhoto(b); });
+    applyText(data.text);
     order = Array.isArray(data.categories) ? data.categories : null;
     loaded = true;
     if (wantReady()) { $('want').hidden = false; wantForm(''); }
