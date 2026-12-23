@@ -123,22 +123,22 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}a.btn:hover{co
 </header>
 <div class="band">
   <label class="search"><span class="sr">Search used books</span>
-    <input id="q" type="search" autocomplete="off" placeholder="Search our used books by title, author or subject">
+    <input id="q" data-ph="search" type="search" autocomplete="off" placeholder="Search our used books by title, author or subject">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#404040" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
   </label>
   <a class="bbtn" href="#browse" data-go="#browse">Browse</a>
 </div>
 <main>
   <div id="home">
-    <h1>Used Books</h1>
-    <p class="intro">On our shelves right now. Search by title or author, or browse our categories. Request a book and we'll email you within a day to arrange payment and pickup or shipping. New inventory is added every day!</p>
+    <h1 data-text="title">Used Books</h1>
+    <p class="intro" data-text="intro">On our shelves right now. Search by title or author, or browse our categories. Request a book and we'll email you within a day to arrange payment and pickup or shipping. New inventory is added every day!</p>
     <section class="feat" id="feat" aria-labelledby="feat-h" hidden>
-      <h2 class="fh" id="feat-h">Featured Books</h2>
-      <p class="fsub">Won't stay on the shelves long!</p>
+      <h2 class="fh" id="feat-h" data-text="featured">Featured Books</h2>
+      <p class="fsub" data-text="featured_sub">Won't stay on the shelves long!</p>
       <div class="fgrid" id="fgrid" role="list"></div>
     </section>
     <section class="browse" aria-labelledby="browse-h">
-      <h2 id="browse-h" tabindex="-1">Browse</h2>
+      <h2 id="browse-h" tabindex="-1" data-text="browse">Browse</h2>
       <ul class="catlist" id="catlist"></ul>
       <div class="allwrap"><a class="btn" id="allbtn" href="#all" data-go="#all">See all used books</a></div>
     </section>
@@ -172,13 +172,13 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}a.btn:hover{co
     <div class="more"><button class="btn ghost" id="more" hidden>Show more books</button></div>
   </div>
   <section class="want" id="want" aria-labelledby="want-h" hidden>
-    <h2 id="want-h" tabindex="-1">Looking for something we don’t have?</h2>
-    <p class="wsub">Tell us the author or title, and we’ll email you when a used copy goes up on this page.</p>
+    <h2 id="want-h" tabindex="-1" data-text="want_heading">Looking for something we don’t have?</h2>
+    <p class="wsub" data-text="want_sub">Tell us the author or title, and we’ll email you when a used copy goes up on this page.</p>
     <div id="wantbox"></div>
   </section>
   <div class="band botsearch">
     <label class="search"><span class="sr">Search used books</span>
-      <input id="q2" type="search" autocomplete="off" placeholder="Search our used books by title, author or subject">
+      <input id="q2" data-ph="search" type="search" autocomplete="off" placeholder="Search our used books by title, author or subject">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#404040" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
     </label>
     <a class="bbtn" href="#browse" data-go="#browse">Browse</a>
