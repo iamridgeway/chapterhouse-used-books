@@ -302,6 +302,43 @@ var CONFIG = {
     data.append(CONFIG.entries.message, message);
     return fetch(CONFIG.formAction, { method: 'POST', mode: 'no-cors', body: data });
   }
+  // Books already here that match what they type (Andy, 2026-12-23: "show it
+  // on the form"). The same whole-word rule Colophon uses for the emails
+  // (wantMatches_ in UsedCustomerRequests.js): every word, less the little
+  // ones, is in the title or author.
+  var WANT_SKIP = { the: 1, a: 1, an: 1, and: 1, of: 1, by: 1 };
+  function wantWords(s) {
+    var t = String(s || '').toLowerCase();
+    if (t.normalize) t = t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return t.replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+  }
+  function haveNow(text) {
+    var need = wantWords(text).filter(function (w) { return !WANT_SKIP[w]; });
+    var digits = String(text || '').replace(/[^0-9Xx]/g, '');
+    if (/^[\d\sXx-]+$/.test(String(text || '').trim()) && (digits.length === 10 || digits.length === 13)) {
+      return books.filter(function (b) { return !requested[b.sku] && b.isbn && b.isbn.toUpperCase() === digits.toUpperCase(); });
+    }
+    if (need.join('').length < 3) return [];
+    return books.filter(function (b) {
+      if (requested[b.sku]) return false;
+      var have = {};
+      wantWords(b.title).concat(wantWords(b.author)).forEach(function (w) { have[w] = 1; });
+      return need.every(function (w) { return have[w]; });
+    }).sort(SORTS.title);
+  }
+  function haveBox(text, after) {
+    var list = haveNow(text);
+    if (!list.length) return null;
+    var shownList = list.slice(0, 5);
+    return el('div', { class: 'have', role: 'status' }, [
+      el('strong', { text: list.length === 1 ? 'We have one here now:' : 'We have ' + list.length + ' here now:' }),
+      el('ul', {}, shownList.map(function (b) {
+        return el('li', {}, [el('button', { class: 'link', type: 'button', text: b.title + (b.author ? ' by ' + b.author : '') + ', ' + money(b.price), onclick: function () { openDialog(b); } })]);
+      }).concat(list.length > shownList.length ? [el('li', {}, [el('button', { class: 'link', type: 'button', text: 'See all ' + list.length, onclick: function () { $('q').value = text; $('q2').value = ''; setQuery(text); setTimeout(function () { document.querySelector('.band').scrollIntoView({ block: 'start' }); }, 200); } })])] : [])),
+      el('p', { class: 'small', style: 'margin-top:6px', text: after })
+    ]);
+  }
+
   function wantForm(prefill) {
     var box = $('wantbox');
     box.innerHTML = '';
@@ -311,8 +348,17 @@ var CONFIG = {
     if (prefill) what.value = prefill;
     var err = el('p', { class: 'err', role: 'alert' });
     var send = el('button', { class: 'btn', type: 'submit', text: 'Email me when it comes in' });
+    var have = el('div');
+    var haveTimer = null;
+    function showHave() {
+      have.innerHTML = '';
+      var box = haveBox(what.value, 'You can still sign up below to hear about other copies.');
+      if (box) have.appendChild(box);
+    }
+    what.addEventListener('input', function () { clearTimeout(haveTimer); haveTimer = setTimeout(showHave, 350); });
     var form = el('form', { novalidate: 'novalidate' }, [
       el('label', { class: 'f' }, ['Author or title', what]),
+      have,
       el('label', { class: 'f' }, ['Your name', name]),
       el('label', { class: 'f' }, ['Email', email]),
       err, send,
@@ -330,7 +376,8 @@ var CONFIG = {
         box.innerHTML = '';
         box.appendChild(el('div', { class: 'done', role: 'status' }, [
           el('strong', { text: 'You’re on the list.' }),
-          el('p', { text: 'When a used copy matching “' + w + '” goes up here, we’ll email you a link to it.' }),
+          el('p', { text: 'When ' + (haveNow(w).length ? 'another' : 'a') + ' used copy matching “' + w + '” goes up here, we’ll email you a link to it.' }),
+          haveBox(w, 'These are here now. Open one to request it.'),
           el('button', { class: 'btn ghost', type: 'button', text: 'Add another', onclick: function () { wantForm(''); } })
         ]));
       }).catch(function () {
@@ -339,6 +386,7 @@ var CONFIG = {
       });
     });
     box.appendChild(form);
+    if (prefill) showHave();
     return what;
   }
   function showWant(prefill) {
