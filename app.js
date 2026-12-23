@@ -17,9 +17,8 @@ var CONFIG = {
 
 (function () {
   var books = [], order = null, shipping = 0, cat = 'All', query = '', shown = CONFIG.pageSize, requested = {};
-  // Andy, 2026-12-22: author order by default; showAll is the full inventory
-  // view; photosOnly hides books that only have a drawn cover.
-  var sortBy = 'author', maxPrice = 0, showAll = false, photosOnly = false, loaded = false;
+  // Andy, 2026-12-22: author order by default; showAll is the full inventory view.
+  var sortBy = 'author', maxPrice = 0, showAll = false, loaded = false;
   var FEATURED_COUNT = 12;
   var $ = function (id) { return document.getElementById(id); };
   var COVERS = ['#5b3a29', '#2f4858', '#6b2737', '#3d3b30', '#7a4a12', '#194929', '#2b4a6f', '#4a3b5c'];
@@ -71,7 +70,6 @@ var CONFIG = {
     if (requested[b.sku]) return false;
     if (cat !== 'All' && catOf(b) !== cat) return false;
     if (maxPrice && b.price > maxPrice) return false;
-    if (photosOnly && !hasPhoto(b)) return false;
     if (!query) return true;
     var hay = (b.title + ' ' + b.author + ' ' + b.category + ' ' + catOf(b) + ' ' + (b.format || '') + ' ' +
       (b.publisher || '') + ' ' + (b.isbn || '')).toLowerCase();
@@ -335,7 +333,6 @@ var CONFIG = {
   $('more').addEventListener('click', function () { shown += CONFIG.pageSize; render(); });
   $('sort').addEventListener('change', function (e) { sortBy = e.target.value; shown = CONFIG.pageSize; render(); });
   $('max').addEventListener('change', function (e) { maxPrice = Number(e.target.value) || 0; shown = CONFIG.pageSize; render(); });
-  $('photos').addEventListener('change', function (e) { photosOnly = e.target.checked; shown = CONFIG.pageSize; render(); });
 
   // Views live in the address so Back works and a category can be linked:
   // (none) home, #browse home at the menu, #all every book, #c=Name a category.
@@ -370,7 +367,9 @@ var CONFIG = {
     return r.json();
   }).then(function (data) {
     shipping = Number(data.shipping) || 0;
-    books = (data.books || []).filter(function (b) { return b && b.sku && b.title && b.price > 0; });
+    // Books with no photo never show (Andy, 2026-12-23). Colophon leaves them
+    // out of the catalog; this also covers a catalog published before that.
+    books = (data.books || []).filter(function (b) { return b && b.sku && b.title && b.price > 0 && hasPhoto(b); });
     order = Array.isArray(data.categories) ? data.categories : null;
     loaded = true;
     applyHash();
