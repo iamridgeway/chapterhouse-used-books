@@ -42,6 +42,25 @@ var CONFIG = {
     want_sub: "Tell us the author or title, and we’ll email you when a used copy goes up on this page.",
     want_button: "Email me when it comes in"
   };
+  // Website holds (Andy, 2026-12-23): pickup customers have this many business
+  // days (weekends skipped), then the book goes back on the shelf. Colophon
+  // publishes catalog.hold_days as holdDays.
+  var HOLD_DAYS = 3;
+  var CLOSED = ['12-24', '12-25']; // Colophon's store.closed_days, published as closedDays
+  function holdSpan() {
+    var n = HOLD_DAYS;
+    return (['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] || String(n)) + ' business day' + (n === 1 ? '' : 's');
+  }
+  function pickupBy() {
+    var d = new Date(); d.setHours(0, 0, 0, 0);
+    for (var n = HOLD_DAYS; n > 0;) {
+      d.setDate(d.getDate() + 1);
+      var w = d.getDay(), md = ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+      if (w !== 0 && w !== 6 && CLOSED.indexOf(md) === -1 && CLOSED.indexOf(d.getFullYear() + '-' + md) === -1) n--;
+    }
+    return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+
   function applyText(t) {
     Object.keys(TEXT).forEach(function (k) { if (t && typeof t[k] === 'string' && t[k].trim()) TEXT[k] = t[k].trim(); });
     Array.prototype.forEach.call(document.querySelectorAll('[data-text]'), function (n) { var v = TEXT[n.getAttribute('data-text')]; if (v) n.textContent = v; });
@@ -277,7 +296,7 @@ var CONFIG = {
       el('label', { class: 'f' }, ['Anything we should know? (optional)', msg]),
       err, send,
       // Andy, 2026-12-17. A shipping-only book leaves out the pickup part.
-      el('p', { class: 'small', text: TEXT.request_note + ' ' + (b.pickup ? 'In-store pickup: pay at the store. ' : '') + 'Shipping: we’ll email you a payment link.' })
+      el('p', { class: 'small', text: TEXT.request_note + ' ' + (b.pickup ? 'In-store pickup: we hold it for ' + holdSpan() + ', and you pay at the store. ' : '') + 'Shipping: we’ll email you a payment link.' })
     ]);
     updateTotal();
     form.addEventListener('submit', function (e) {
@@ -303,7 +322,7 @@ var CONFIG = {
           el('strong', { text: TEXT.request_done }),
           el('p', { text: how === CONFIG.shipLabel
             ? 'We’ll email you within a day with a payment link for the book and shipping.'
-            : 'We’ll email you within a day to arrange pickup. You pay at the store.' }),
+            : 'It’s held at the store through ' + pickupBy() + '. You pay when you pick it up. After that, it goes back on the shelf.' }),
           el('button', { class: 'btn ghost', type: 'button', text: 'Keep browsing', onclick: closeDialog })
         ]));
         body.querySelector('button').focus();
@@ -496,6 +515,8 @@ var CONFIG = {
     // out of the catalog; this also covers a catalog published before that.
     books = (data.books || []).filter(function (b) { return b && b.sku && b.title && b.price > 0 && hasPhoto(b); });
     applyText(data.text);
+    if (Number(data.holdDays) >= 1) HOLD_DAYS = Math.floor(Number(data.holdDays));
+    if (Array.isArray(data.closedDays)) CLOSED = data.closedDays.map(String);
     order = Array.isArray(data.categories) ? data.categories : null;
     loaded = true;
     if (wantReady()) { $('want').hidden = false; wantForm(''); }
